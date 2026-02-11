@@ -2,20 +2,31 @@
     android:padding="16dp"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal">
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
 
     <TextView
         android:id="@+id/tvBankName"
         android:layout_width="0dp"
         android:layout_weight="1"
         android:textSize="16sp"
-        android:layout_height="wrap_content"/>
+        android:layout_height="wrap_content" />
 
     <TextView
         android:id="@+id/tvPrimary"
         android:text="Primary"
         android:textStyle="bold"
         android:textColor="@android:color/holo_green_dark"
+        android:layout_marginEnd="8dp"
+        android:visibility="gone"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"/>
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/menuBtn"
+        android:text="⋮"
+        android:textSize="22sp"
+        android:padding="4dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
 </LinearLayout>

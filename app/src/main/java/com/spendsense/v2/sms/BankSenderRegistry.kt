@@ -12,7 +12,12 @@ object BankSenderRegistry {
         // 🔥 KARNATAKA GRAMIN BANK (YOUR BANK)
         "KAGBNK",   // ✅ REAL sender from logs
         "KGBANK",   // fallback
-        "KARNATAKA" // fallback
+        "KARNATAKA", // fallback
+
+        // 🔥 AIRTEL PAYMENTS BANK
+        "AIRTEL",
+        "AIRBNK",
+        "AIRTELBK"
     )
 
     fun isOfficialBankSender(sender: String): Boolean {

@@ -6,6 +6,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.spendsense.v2.data.local.master.BankMaster
 import com.spendsense.v2.databinding.ItemBankSelectBinding
 import java.util.Locale
+import com.spendsense.v2.data.local.db.entity.UserBank
+
 
 class BankSelectAdapter(
     private val allBanks: List<BankMaster>,

@@ -32,6 +32,10 @@ object BankMasterData {
         BankMaster(27, "Jammu & Kashmir Bank"),
         BankMaster(28, "Dhanlaxmi Bank"),
         BankMaster(29, "ESAF Small Finance Bank"),
-        BankMaster(30, "Ujjivan Small Finance Bank")
+        BankMaster(30, "Ujjivan Small Finance Bank"),
+
+        // 🔥 Newly Added
+        BankMaster(31, "Karnataka Gramin Bank"),
+        BankMaster(32, "Airtel Payments Bank")
     )
 }

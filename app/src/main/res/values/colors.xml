@@ -1,5 +1,19 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
+
+    <!-- Background -->
+    <color name="bg_blue">#5F7077</color>
+
+    <!-- Fields -->
+    <color name="input_black">#1E1E1E</color>
+    <color name="input_border">#2A2A2A</color>
+
+    <!-- Text -->
+    <color name="white_primary">#FFFFFF</color>
+    <color name="white_hint">#BDBDBD</color>
+
+    <!-- Button -->
+    <color name="button_dark">#1F1F27</color>
+    <color name="hint_soft">#BDBDBD</color>
+    <color name="input_light">#2A2A2A</color>
+
 </resources>

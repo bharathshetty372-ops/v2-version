@@ -13,5 +13,7 @@ data class UserBank(
     val id: Int = 0,
     val bankId: Int,
     val bankName: String,
-    val isPrimary: Boolean = false
+    val isPrimary: Boolean = false,
+    val budget: Double = 0.0   // 🔥 NEW FIELD
 )
+

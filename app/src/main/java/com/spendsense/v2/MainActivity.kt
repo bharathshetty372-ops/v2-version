@@ -1,15 +1,17 @@
 package com.spendsense.v2
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.work.WorkManager
+import com.google.firebase.auth.FirebaseAuth
+import com.spendsense.v2.auth.LoginActivity
+import com.spendsense.v2.data.local.db.AppDatabase
 import com.spendsense.v2.data.repository.TransactionRepository
 import com.spendsense.v2.databinding.ActivityMainBinding
 import com.spendsense.v2.sms.SmsInboxReader
@@ -19,7 +21,6 @@ import com.spendsense.v2.ui.transactions.TransactionAdapter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import android.widget.Toast
 
 class MainActivity : AppCompatActivity() {
 
@@ -29,61 +30,39 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val SMS_PERMISSION_CODE = 101
-        private const val TAG = "MAIN_ACTIVITY"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 🔒 STOP any leftover workers (important for stability)
-        WorkManager.getInstance(applicationContext).cancelAllWork()
-
-        // ✅ ViewBinding
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        Log.d(TAG, "MainActivity created")
-
-        // ✅ Repository (Room is LOCAL, this is safe)
         repository = TransactionRepository(applicationContext)
 
-        // ✅ RecyclerView
         adapter = TransactionAdapter(emptyList())
-        binding.rvTransactions.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = this@MainActivity.adapter
+        binding.rvTransactions.layoutManager = LinearLayoutManager(this)
+        binding.rvTransactions.adapter = adapter
+
+        binding.btnLogout.setOnClickListener {
+            FirebaseAuth.getInstance().signOut()
+            startActivity(Intent(this, LoginActivity::class.java))
+            finish()
         }
 
-        // ✅ Sync Bank button (SAFE)
         binding.btnSyncBank.setOnClickListener {
-            if (!supportFragmentManager.isStateSaved) {
-                SyncBankBottomSheet().show(
-                    supportFragmentManager,
-                    "SyncBank"
-                )
-            } else {
-                Log.e("BTN_TEST", "State saved - SyncBank not shown")
-            }
+            SyncBankBottomSheet().show(supportFragmentManager, "SyncBank")
         }
 
         binding.btnMyBanks.setOnClickListener {
-            Log.d("BTN_TEST", "MY BANKS CLICKED")
-
-            try {
-                val sheet = MyBanksBottomSheet()
-                sheet.show(supportFragmentManager, "MyBanks")
-            } catch (e: Exception) {
-                Log.e("BTN_TEST", "MyBanksBottomSheet CRASHED", e)
+            val sheet = MyBanksBottomSheet()
+            sheet.onPrimaryChanged = {
+                loadPrimaryTransactions()
             }
+            sheet.show(supportFragmentManager, "MyBanks")
         }
 
-
-
-
-        // ✅ Permission check
-        if (hasSmsPermission()) {
-            syncSmsInbox()
-        } else {
+        if (!hasSmsPermission()) {
             requestSmsPermission()
         }
     }
@@ -91,7 +70,10 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
 
-        // ⚠️ Prevent repeated heavy work
+        // ALWAYS load UI when activity becomes visible
+        loadPrimaryTransactions()
+
+        // Sync SMS in background
         if (hasSmsPermission()) {
             syncSmsInbox()
         }
@@ -112,30 +94,63 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // ✅ SAFE SMS SYNC (NO UI CRASH POSSIBLE)
     private fun syncSmsInbox() {
+
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+
         lifecycleScope.launch(Dispatchers.IO) {
 
             try {
                 val reader = SmsInboxReader(this@MainActivity)
-                val parsed = reader.readInbox()
+                val parsedTransactions = reader.readInbox()
 
-                Log.d("SpendSenseSMS", "Parsed SMS count = ${parsed.size}")
-
-                parsed.forEach {
-                    repository.saveTransactionIfNew(it)
+                parsedTransactions.forEach { txn ->
+                    repository.saveTransactionIfNew(txn.copy(userId = uid))
                 }
 
-                val balance = repository.getBalance()
-                val transactions = repository.getAllTransactions()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+
+            // After sync → refresh UI
+            withContext(Dispatchers.Main) {
+                loadPrimaryTransactions()
+            }
+        }
+    }
+
+    private fun loadPrimaryTransactions() {
+
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+
+        lifecycleScope.launch(Dispatchers.IO) {
+
+            val userBanks = AppDatabase
+                .getInstance(this@MainActivity)
+                .userBankDao()
+                .getAll()
+
+            val primary = userBanks.find { it.isPrimary }
+
+            if (primary != null) {
+
+                val transactions =
+                    repository.getTransactionsByBank(primary.bankId, uid)
+
+                val balance =
+                    repository.getBalanceByBank(primary.bankId, uid)
 
                 withContext(Dispatchers.Main) {
                     binding.tvBalance.text = "₹$balance"
                     adapter.updateData(transactions)
                 }
 
-            } catch (e: Exception) {
-                Log.e("SpendSenseSMS", "SMS sync failed", e)
+            } else {
+
+                withContext(Dispatchers.Main) {
+                    binding.tvBalance.text = "₹0.0"
+                    adapter.updateData(emptyList())
+                }
             }
         }
     }

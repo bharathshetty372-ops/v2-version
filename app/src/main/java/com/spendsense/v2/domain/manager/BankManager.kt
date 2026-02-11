@@ -11,16 +11,11 @@ class BankManager(
     private val db: AppDatabase
 ) {
 
-    private val userBankDao = db.userBankDao()
+    private val dao = db.userBankDao()
 
     fun syncBank(bank: BankMaster) {
         CoroutineScope(Dispatchers.IO).launch {
-            userBankDao.insert(
-                UserBank(
-                    bankId = bank.bankId,
-                    bankName = bank.bankName
-                )
-            )
+            dao.insertIfUnderLimit(bank.bankId, bank.bankName)
         }
     }
 }

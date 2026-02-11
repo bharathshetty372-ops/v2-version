@@ -9,6 +9,7 @@ import com.spendsense.v2.data.model.Transaction
 class SmsInboxReader(private val context: Context) {
 
     fun readInbox(): List<Transaction> {
+
         val transactions = mutableListOf<Transaction>()
 
         val uri = Uri.parse("content://sms/inbox")
@@ -26,15 +27,18 @@ class SmsInboxReader(private val context: Context) {
 
             val addressIndex = it.getColumnIndex("address")
             val bodyIndex = it.getColumnIndex("body")
+            val dateIndex = it.getColumnIndex("date")
 
             while (it.moveToNext()) {
 
                 val sender = it.getString(addressIndex) ?: continue
                 val message = it.getString(bodyIndex) ?: continue
+                val smsTime = it.getLong(dateIndex)   // ✅ REAL SMS TIME
 
                 val txn = SmsParser.parse(
                     sender = sender,
-                    message = message
+                    message = message,
+                    timestamp = smsTime
                 )
 
                 if (txn != null) {

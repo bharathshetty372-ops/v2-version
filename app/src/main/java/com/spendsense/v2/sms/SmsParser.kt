@@ -1,77 +1,142 @@
 package com.spendsense.v2.sms
 
-import android.util.Log
 import com.spendsense.v2.data.model.Transaction
+import java.util.regex.Pattern
+import java.util.Locale
 
 object SmsParser {
 
-    // 🔐 Your bank account identifiers (DEV / DEMO)
-    private val ACCOUNT_SUFFIXES = listOf(
-        "XX3566",
-        "XXXX03566"
-    )
+    private val ACCOUNT_SUFFIXES = listOf("XX3566", "XXXX03566")
 
-    // ✅ UPDATED PARSE FUNCTION
-    fun parse(sender: String, message: String): Transaction? {
+    fun parse(
+        sender: String,
+        message: String,
+        timestamp: Long
+    ): Transaction? {
 
-        // 🔐 HARD GATE — kills Truecaller replica SMS
-        if (!BankSenderRegistry.isOfficialBankSender(sender)) {
-            Log.d("SpendSenseSMS", "Ignored non-bank SMS from: $sender")
+        val senderLower = sender.lowercase(Locale.getDefault())
+
+        // Block Truecaller / OTP / spam
+        if (senderLower.contains("true") || senderLower.contains("tc"))
             return null
+
+        val msg = message.lowercase()
+
+        // ===============================
+        // KARNATAKA GRAMIN BANK
+        // ===============================
+        if (senderLower.contains("kagbnk")) {
+
+            if (!ACCOUNT_SUFFIXES.any { msg.contains(it.lowercase()) })
+                return null
+
+            val amount = extractAmount(msg) ?: return null
+            val type = detectTypeKarnataka(msg) ?: return null
+            val category = detectCategory(msg)
+
+            return Transaction(
+                userId = "",
+                bankId = 31,
+                amount = amount,
+                type = type,
+                category = category,
+                source = sender,
+                timestamp = timestamp,
+                smsHash = normalize(message).hashCode()
+            )
         }
 
-        // 1️⃣ Must contain your account number
-        if (!containsAccountNumber(message)) return null
+        // ===============================
+        // AIRTEL PAYMENTS BANK
+        // ===============================
+        if (senderLower.contains("airtel") || senderLower.contains("airbnk")) {
 
-        // 2️⃣ Extract amount
-        val amountRegex =
-            Regex("(INR|Rs|₹)\\.?\\s?([0-9,]+(\\.\\d{1,2})?)")
+            // ❗ REMOVE strict phrase check
+            // We trust sender name instead
 
-        val match = amountRegex.find(message) ?: return null
+            val amount = extractAmount(msg) ?: return null
+            val type = detectTypeAirtel(msg) ?: return null
 
-        val amount = match.groupValues[2]
-            .replace(",", "")
-            .toDoubleOrNull() ?: return null
-
-        // 3️⃣ DETECT TYPE — DEBIT FIRST (CRITICAL FIX)
-        val type = when {
-            // ✅ DEBIT indicators
-            message.contains("debited", true) ||
-                    message.contains("debit", true) ||
-                    message.contains("dr", true) ->
-                "DEBIT"
-
-            // ✅ CREDIT indicators
-            message.contains("credited", true) ||
-                    Regex("\\bcredit\\b", RegexOption.IGNORE_CASE).containsMatchIn(message) ||
-                    message.contains("cr", true) ->
-                "CREDIT"
-
-            else -> return null
+            return Transaction(
+                userId = "",
+                bankId = 32,
+                amount = amount,
+                type = type,
+                category = "Airtel",
+                source = sender,
+                timestamp = timestamp,
+                smsHash = normalize(message).hashCode()
+            )
         }
 
-        return Transaction(
-            amount = amount,
-            type = type,
-            category = detectCategory(message),
-            source = "BANK_SMS",
-            timestamp = System.currentTimeMillis(),
-            smsHash = "$sender|$message".hashCode() // ✅ strong dedup
+        return null
+    }
+
+    private fun normalize(msg: String): String {
+        return msg.lowercase().replace("\\s+".toRegex(), "")
+    }
+
+    private fun extractAmount(msg: String): Double? {
+        val regex = "(rs\\.?|inr|₹)\\s*([0-9,]+(\\.\\d{1,2})?)"
+        val matcher = Pattern.compile(regex).matcher(msg)
+        return if (matcher.find())
+            matcher.group(2).replace(",", "").toDouble()
+        else null
+    }
+
+    private fun detectTypeKarnataka(msg: String): String? {
+
+        val debitPatterns = listOf(
+            "is debited",
+            "has been debited",
+            "debited for",
+            "spent",
+            "withdrawn"
         )
+
+        val creditPatterns = listOf(
+            "is credited",
+            "has been credited",
+            "credited with",
+            "received"
+        )
+
+        if (debitPatterns.any { msg.contains(it) }) return "DEBIT"
+        if (creditPatterns.any { msg.contains(it) }) return "CREDIT"
+
+        return null
     }
 
-    private fun containsAccountNumber(msg: String): Boolean {
-        return ACCOUNT_SUFFIXES.any {
-            msg.contains(it, ignoreCase = true)
-        }
+    private fun detectTypeAirtel(msg: String): String? {
+
+        val creditPatterns = listOf(
+            "credited",
+            "received",
+            "added",
+            "cashback"
+        )
+
+        val debitPatterns = listOf(
+            "debited",
+            "paid",
+            "sent",
+            "spent"
+        )
+
+        if (creditPatterns.any { msg.contains(it) }) return "CREDIT"
+        if (debitPatterns.any { msg.contains(it) }) return "DEBIT"
+
+        return null
     }
+
+
 
     private fun detectCategory(msg: String): String {
         return when {
-            msg.contains("UPI", true) -> "UPI"
-            msg.contains("ATM", true) -> "Cash"
-            msg.contains("AMAZON", true) -> "Shopping"
-            msg.contains("SWIGGY", true) -> "Food"
+            msg.contains("upi") -> "UPI"
+            msg.contains("atm") -> "Cash"
+            msg.contains("amazon") -> "Shopping"
+            msg.contains("swiggy") -> "Food"
             else -> "Other"
         }
     }

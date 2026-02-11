@@ -8,10 +8,10 @@
             <InsightsFilterSettings>
               <option name="connection">
                 <ConnectionSetting>
-                  <option name="appId" value="PLACEHOLDER" />
-                  <option name="mobileSdkAppId" value="" />
-                  <option name="projectId" value="" />
-                  <option name="projectNumber" value="" />
+                  <option name="appId" value="com.spendsense.v2" />
+                  <option name="mobileSdkAppId" value="1:590655776757:android:9d8efbf74ccddde1d9a2bc" />
+                  <option name="projectId" value="spendsense-95947" />
+                  <option name="projectNumber" value="590655776757" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />
